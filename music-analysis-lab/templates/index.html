@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Analysis Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/plotly.js"></script>
+<script type="module" src="/static/ui.js"></script>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Music Analysis<span class="brandlab">Lab</span></span></div>
+  <div class="navlabel">WORKSPACE</div><nav id="nav"></nav>
+  <div class="sidefoot"><i class="statusdot"></i><div><strong>Local workspace</strong><small>On-device processing</small></div></div>
+</aside>
+<div class="workspace">
+<header class="topbar"><div><span class="crumb">Workspace</span><span class="slash">/</span><strong id="crumb">Overview</strong></div><button class="textbtn" data-action="settings" id="topsettings"></button></header>
+<main id="main" aria-live="off"></main>
+</div>
+<input type="file" multiple accept=".wav,.flac,.mp3,.aif,.aiff,.ogg,audio/*" id="upload" hidden>
+<div id="busy" role="status" hidden><span class="spinner"></span><span id="busy-label"></span></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog"><div class="dialog-head"><span id="dialog-tag" class="eyebrow"></span><button class="iconbtn" id="close-dialog" aria-label="닫기">×</button></div><div id="dialog-body"></div></dialog>
+</body></html>
