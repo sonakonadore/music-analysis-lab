@@ -1,0 +1,14 @@
+*.zip
+*.app/
+.venv/
+.browser-test/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+examples/
+*.wav
+*.flac
+*.mp3
+music-analysis-lab/docs/browser-results.json
+music-analysis-lab-desktop/docs/
