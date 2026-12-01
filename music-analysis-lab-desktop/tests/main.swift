@@ -72,6 +72,29 @@ func checkApp() async throws {
     while desktop.web == nil { try await Task.sleep(nanoseconds:100_000_000) }
     try await until("document.querySelector('#overview-heat .main-svg') && document.querySelector('#busy').hidden",seconds:95)
     print("PASS launch + bundled engine", terminator:"\n"); fflush(stdout)
+    if ProcessInfo.processInfo.environment["MAL_CHECK_TRANSPORT"] == "1" {
+        desktop.application(app, open:[inputWAV])
+        try await until("document.querySelector('.hero h2')?.textContent==='Transport validation' && document.querySelector('#busy').hidden")
+        try await click("#play")
+        let position = "Number(document.querySelector('#seek').value)"
+        let playing = "document.querySelector('#play').getAttribute('aria-label')==='일시 정지'"
+        try await until(playing + " && " + position + ">0.1 && " + position + "<2.5", seconds:8)
+        try await until(playing + " && " + position + ">6 && " + position + "<9", seconds:10)
+        try await click("#play")
+        try await until("!(" + playing + ")")
+        let paused = try await js("return " + position) as! Double
+        try await Task.sleep(nanoseconds:500_000_000)
+        let still = try await js("return " + position) as! Double
+        try require(abs(paused-still)<0.1, "Playback advanced while paused")
+        try await click("#play")
+        try await until(playing + " && " + position + ">"+String(paused+0.25)+" && "+position+"<"+String(paused+3))
+        try await click("#play")
+        _ = try await js("await Plotly.relayout(document.querySelector('#wave'),{'xaxis.range[0]':12,'xaxis.range[1]':14});return true")
+        try await click("[data-action=play-segment]")
+        try await until(playing + " && " + position + ">=12 && " + position + "<14")
+        try await until("!(" + playing + ") && Math.abs(" + position + "-14)<0.1 && document.querySelector('.hero .playback-message').hidden",seconds:5)
+        print("PASS normal playback past 6s, pause, resume, and selected range 12–14s."); return
+    }
     if ProcessInfo.processInfo.environment["MAL_CHECK_STEREO"] == "1" {
         desktop.application(app, open:[inputWAV])
         try await until("document.querySelector('.hero h2')?.textContent==='Stereo validation' && document.querySelector('#busy').hidden")
@@ -85,9 +108,16 @@ func checkApp() async throws {
         try require(peaks as? [Double] == [1500,15000], "Channel peaks")
         _ = try await js("const s=document.querySelector('#heat-channel');s.value='1';s.dispatchEvent(new Event('change',{bubbles:true}));return true")
         try await until("document.querySelector('#heat-channel').value==='1' && document.querySelector('#mel').nextElementSibling.textContent==='R'")
+        _ = try await js("const s=document.querySelector('#heat-channel');s.value='-1';s.dispatchEvent(new Event('change',{bubbles:true}));return true")
+        try await until("document.querySelector('#heat-channel').value==='-1' && document.querySelector('#mel').nextElementSibling.textContent.includes('L+R')")
+        let combinedPlots = try await js("return {stft:document.querySelector('#stft').data[0].z,mel:document.querySelector('#mel').data[0].z}") as! [String:[[Double]]]
+
         try await click("[data-action=export]")
         let object = try JSONSerialization.jsonObject(with:try await saveAs("#export-0","stereo.json")) as! [String:Any]
         let result = (object["results"] as! [[String:Any]])[0]
+        let heat = result["heat"] as! [String:Any]
+        try require(combinedPlots["stft"] == Array((heat["db"] as! [[Double]]).dropFirst()), "Combined STFT heatmap")
+        try require(combinedPlots["mel"] == heat["mel_db"] as? [[Double]], "Combined mel heatmap")
         let channels = result["channel_results"] as! [[String:Any]]
         try require(channels.map{$0["label"] as? String} == ["L","R"], "Exported channel labels")
         let summaryCSV = String(decoding:try await saveAs("#export-1","stereo-summary.csv"),as:UTF8.self)

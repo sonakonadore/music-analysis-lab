@@ -282,14 +282,23 @@ function channelLevels(r, key) {
 }
 
 let heatChannel = 0;
+function combinedHeatLabel(r) {
+  return r.channel_results.length === 2 ? "L+R · 평균 파워" : "모든 채널 · 평균 파워";
+}
 function heatSelector(r) {
   if (r.channel_results.length === 1) return "Mono";
   const index = Math.min(heatChannel, r.channel_results.length - 1);
   return '<label>표시 채널 <select id="heat-channel">' +
     r.channel_results.map((c, i) => '<option value="' + i + '"' + (i === index ? ' selected' : '') +
-      '>' + esc(c.label) + '</option>').join("") + '</select></label>';
+      '>' + esc(c.label) + '</option>').join("") +
+    '<option value="-1"' + (index === -1 ? ' selected' : '') + '>' + combinedHeatLabel(r) + '</option></select></label>';
 }
 function currentHeat(r) {
+  if (heatChannel === -1 && r.channel_results.length > 1) {
+    // The engine averages channel powers before conversion to dB.
+    return {label: combinedHeatLabel(r), heat_db: r.heat.db, mel_db: r.heat.mel_db};
+  }
+  if (r.channel_results.length === 1) return r.channel_results[0];
   return r.channel_results[Math.min(heatChannel, r.channel_results.length - 1)];
 }
 
@@ -618,7 +627,7 @@ let mediaURL = null;
 let mediaToken = null;
 let endAt = null;
 const watches = new WeakMap();
-const stallMessage = "출력 장치에서 재생이 시작되거나 진행되지 않아 일시 정지했습니다. 장치 연결을 확인한 뒤 다시 재생하세요.";
+const stallMessage = "재생 위치가 3.5초 동안 움직이지 않아 일시 정지했습니다. 다시 재생해 주세요.";
 function playbackMessage(audio, message) {
   const box = audio === media ? document.querySelector(".hero .playback-message") :
     audio.closest(".cardbody")?.querySelector(".playback-message");
@@ -634,8 +643,9 @@ function watchPlayback(audio) {
   let previous=audio.currentTime, lastProgress=performance.now();
   const timer=setInterval(() => {
     if (audio !== media && !audio.isConnected) { unwatch(audio); return; }
-    if (Math.abs(audio.currentTime-previous) > 0.01) {
-      previous=audio.currentTime; lastProgress=performance.now();
+    const time = audio.currentTime;
+    if (Number.isFinite(time) && (!Number.isFinite(previous) || Math.abs(time-previous) > 0.01)) {
+      previous=time; lastProgress=performance.now();
     } else if (performance.now()-lastProgress >= 3500) {
       unwatch(audio); audio.pause();
       playbackMessage(audio, stallMessage);
@@ -676,7 +686,8 @@ function drawMediaTime(audio, token) {
   if (endAt != null && audio.currentTime >= endAt) {
     const end=endAt; endAt=null; audio.pause(); audio.currentTime=end;
   }
-  playStatus={playing:!audio.paused,time:audio.currentTime,token}; syncPlayer();
+  const time = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  playStatus={playing:!audio.paused,time,token}; syncPlayer();
 }
 async function loadMedia(file, pcm = false) {
   if (!pcm && media && mediaToken === file.token) return media;
@@ -705,12 +716,12 @@ async function loadMedia(file, pcm = false) {
   }
   return audio;
 }
-async function startAudio(start, end=null) {
+async function startAudio(startTime, end=null) {
   const file=active().file;
-  async function start(pcm) {
+  async function playSource(pcm) {
     const audio=await loadMedia(file, pcm);
     if (active()?.file.token !== file.token || !$("play")) return;
-    if (start != null) audio.currentTime=start;
+    if (Number.isFinite(startTime)) audio.currentTime=startTime;
     endAt=end;
     watchPlayback(audio);
     try { await audio.play(); }
@@ -720,10 +731,10 @@ async function startAudio(start, end=null) {
       throw error;
     }
   }
-  try { await start(false); }
+  try { await playSource(false); }
   catch (error) {
     if (active()?.file.token !== file.token || !$("play")) return;
-    if (error.name === "NotSupportedError" || [3,4].includes(media?.error?.code)) await start(true);
+    if (error.name === "NotSupportedError" || [3,4].includes(media?.error?.code)) await playSource(true);
     else throw error;
   }
 }

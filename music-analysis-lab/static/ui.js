@@ -286,14 +286,23 @@ function channelLevels(r, key) {
 }
 
 let heatChannel = 0;
+function combinedHeatLabel(r) {
+  return r.channel_results.length === 2 ? "L+R · 평균 파워" : "모든 채널 · 평균 파워";
+}
 function heatSelector(r) {
   if (r.channel_results.length === 1) return "Mono";
   const index = Math.min(heatChannel, r.channel_results.length - 1);
   return '<label>표시 채널 <select id="heat-channel">' +
     r.channel_results.map((c, i) => '<option value="' + i + '"' + (i === index ? ' selected' : '') +
-      '>' + esc(c.label) + '</option>').join("") + '</select></label>';
+      '>' + esc(c.label) + '</option>').join("") +
+    '<option value="-1"' + (index === -1 ? ' selected' : '') + '>' + combinedHeatLabel(r) + '</option></select></label>';
 }
 function currentHeat(r) {
+  if (heatChannel === -1 && r.channel_results.length > 1) {
+    // The engine averages channel powers before conversion to dB.
+    return {label: combinedHeatLabel(r), heat_db: r.heat.db, mel_db: r.heat.mel_db};
+  }
+  if (r.channel_results.length === 1) return r.channel_results[0];
   return r.channel_results[Math.min(heatChannel, r.channel_results.length - 1)];
 }
 

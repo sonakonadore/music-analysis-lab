@@ -84,6 +84,14 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(r["settings"]["sample_rate"], 48000)
             left, right = r["channel_results"]
             self.assertEqual([left["label"], right["label"]], ["L", "R"])
+            for combined_key, channel_key in (("db", "heat_db"), ("mel_db", "mel_db")):
+                channel_db = np.array([left[channel_key], right[channel_key]])
+                expected_db = 10 * np.log10(np.mean(10 ** (channel_db / 10), axis=0))
+                # Below -90 dB the display's -120 dB floor affects reconstruction.
+                visible = expected_db > -90
+                np.testing.assert_allclose(
+                    np.array(r["heat"][combined_key])[visible], expected_db[visible], atol=0.015
+                )
             for channel, freq in [(left, F), (right, 15000)]:
                 self.assertEqual(
                     r["spectrum"]["hz"][np.argmax(channel["amplitude"])], freq
