@@ -129,6 +129,23 @@ def pulse_candidates(strength, frame_rate):
     return result
 
 
+def select_tempo(tracked, rates, strength, frame_rate):
+    """Refine a matching beat period; require recurring octave evidence before withholding a conflicting pulse."""
+    if not rates:
+        return tracked, False
+    nearest = min(rates, key=lambda rate: abs(rate - tracked))
+    if abs(nearest / tracked - 1) <= .025:
+        return nearest, False
+    if len(rates) == 2 and abs(max(rates) / min(rates) - 2) < .05:
+        windows = np.array_split(strength, 3)
+        votes = sum(any(abs(local / target - 1) < .025
+                        for local in pulse_candidates(window, frame_rate) for target in rates)
+                    for window in windows)
+        if votes >= 2:
+            return None, True
+    return tracked, False
+
+
 def waveform(y, sr):
     """Min/max envelope keeps isolated peaks even when the overview is reduced."""
     step = max(1, int(np.ceil(len(y) / 1800)))
@@ -292,13 +309,22 @@ def analyze(data, name, cfg=Settings()):
         S=mel_db, sr=sr, hop_length=hop, center=False
     )
     onsets = librosa.onset.onset_detect(onset_envelope=strength, sr=sr, hop_length=hop)
+    rates = pulse_candidates(strength, sr / hop) if len(onsets) >= 3 else []
+    ambiguous = False
     bpm, beats = None, np.array([], dtype=int)
     if len(onsets) >= 3 and duration >= 2 and np.max(strength) > 1e-4:
         tempo, tracked = librosa.beat.beat_track(
             onset_envelope=strength, sr=sr, hop_length=hop
         )
         if len(tracked) >= 3:
-            bpm, beats = float(np.asarray(tempo).item()), tracked
+            original = float(np.asarray(tempo).item())
+            bpm, ambiguous = select_tempo(original, rates, strength, sr / hop)
+            if bpm == original:
+                beats = tracked
+            elif bpm is not None:
+                _, beats = librosa.beat.beat_track(onset_envelope=strength, sr=sr, hop_length=hop, bpm=bpm)
+                if len(beats) < 3:
+                    bpm, beats = original, tracked
     if cfg.downbeat is not None and cfg.downbeat >= duration:
         raise ValueError("첫 마디 시작은 음원 길이보다 짧아야 합니다.")
     grid, segments = key_grid(duration, t[beats], strength, sr / hop, bpm, cfg, cols["rms"])
@@ -365,7 +391,8 @@ def analyze(data, name, cfg=Settings()):
         "pitch": values(pitch),
         "onsets": values(t[onsets]),
         "beats": values(t[beats]),
-        "pulse_candidates_bpm": pulse_candidates(strength, sr / hop) if len(onsets) >= 3 else [],
+        "pulse_candidates_bpm": rates,
+        "tempo_ambiguous": ambiguous,
         "key_evidence": tonal,
         "key_grid": grid,
         "local_keys": local_keys,

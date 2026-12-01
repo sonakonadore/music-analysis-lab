@@ -206,6 +206,17 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(pulse_candidates(np.zeros_like(t), fps), [])
         self.assertEqual(pulse_candidates(strength[:3*fps], fps), [])
 
+    def test_tempo_crosscheck(self):
+        from lab.analysis import pulse_candidates, select_tempo
+        fps = 100
+        t = np.arange(80 * fps) / fps
+        envelope = 2 + np.cos(2*np.pi*t*84/60) + .8*np.cos(2*np.pi*t*168/60)
+        rates = pulse_candidates(envelope, fps)
+        self.assertEqual(select_tempo(112.5, rates, envelope, fps), (None, True))
+        bpm, ambiguous = select_tempo(169, rates, envelope, fps)
+        self.assertAlmostEqual(bpm, 168, delta=.15)
+        self.assertFalse(ambiguous)
+
     def test_meter_from_accented_wav(self):
         sr, beat = 22050, .6
         t = np.arange(round(.045 * sr)) / sr

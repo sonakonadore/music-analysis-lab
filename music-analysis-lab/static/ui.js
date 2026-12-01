@@ -1,5 +1,6 @@
 import {
   terms,
+  formulaSymbols,
   docURL
 } from "./glossary.js";
 import {
@@ -310,8 +311,9 @@ function currentHeat(r) {
 function stats(r) {
   const s = r.summary;
   const rates = r.pulse_candidates_bpm || [];
-  const tempoNote = [s.bpm == null ? "추정 보류" : "곡 전체 · 박 추적"];
-  if (rates.length) tempoNote.push("반복 후보 " + rates.map(x => num(x, 1)).join(" / ") + " BPM");
+  const ambiguous = r.tempo_ambiguous === true;
+  const tempoNote = [ambiguous ? "박 단위 추정 보류" : s.bpm == null ? "추정 보류" : "곡 전체 · 추정"];
+  if (rates.length && !ambiguous) tempoNote.push("반복 후보 " + rates.map(x => num(x, 1)).join(" / ") + " BPM");
   if (r.key_grid?.tempo_source === "manual") tempoNote.push("구간 기준 " + num(r.key_grid.pulse_bpm, 1) + " BPM · 직접 지정");
   const keyNote = [s.key ? "곡 전체 · 추정" : "곡 전체 · 추정 보류"];
   if (!s.key && r.key_evidence) {
@@ -321,7 +323,7 @@ function stats(r) {
     }
   }
   const data = [
-    ["Tempo", "bpm", num(s.bpm, 1), "BPM", tempoNote.join("<br>")],
+    ["Tempo", "bpm", ambiguous ? rates.map(x => '<span class="channel-level">' + num(x, 1) + ' <small>BPM</small></span>').join("") : num(s.bpm, 1), ambiguous ? "" : "BPM", tempoNote.join("<br>")],
     ["Key", "key", s.key || "—", "", keyNote.join("<br>")],
     ["RMS level", "rms", channelLevels(r, "rms_dbfs"), "", "Full recording · dBFS"],
     ["Centroid", "centroid", num(s.centroid, 0), "Hz", "Frame mean"]
@@ -758,7 +760,7 @@ function showTerm(k) {
   modal("METRIC GUIDE", name,
     '<p class="muted">' + esc(korean) + ' · ' + esc(unit) + '</p>' +
     '<h3>개념</h3><p>' + esc(concept) + '</p>' +
-    '<h3>계산 원리</h3><pre>' + esc(formula) + '</pre>' +
+    '<h3>계산 원리</h3><pre>' + esc(formula) + '</pre><p>' + formulaSymbols[k].map(esc).join('<br>') + '</p>' +
     '<h3>음악 제작 시</h3><p>' + esc(use) + '</p>' +
     '<h3>쉽게 말해서</h3><p>' + esc(plain) + '</p>' +
     '<h3>해석 시 주의</h3><p>' + cautions.map(esc).join('<br>') + '</p>' +
