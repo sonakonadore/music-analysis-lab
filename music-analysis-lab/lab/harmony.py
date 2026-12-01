@@ -178,6 +178,20 @@ def key_grid(duration, beat_times, strength, frame_rate, bpm, cfg, beat_energy=N
     return meta, segments
 
 
+def key_pair(raw, harmonic, distributions):
+    """Separate disagreement between views from a near tie within one view."""
+    if not raw or not harmonic or any(np.count_nonzero(v >= v.max() * .2) < 3 for v in distributions):
+        return [], None
+    if min(raw[0]["r"], harmonic[0]["r"]) < .55:
+        return [], None
+    if raw[0]["key"] != harmonic[0]["key"]:
+        return [raw[0]["key"], harmonic[0]["key"]], "different_winners"
+    for rows in (harmonic, raw):
+        if rows[1]["r"] >= .55 and rows[0]["r"] - rows[1]["r"] < .025:
+            return [rows[0]["key"], rows[1]["key"]], "close_scores"
+    return [], None
+
+
 def analyze_keys(y, sr, duration, segments):
     """Accept one key only when both independent, sufficiently separated profile winners agree."""
     views, active = pitch_views(y, sr)
@@ -188,7 +202,8 @@ def analyze_keys(y, sr, duration, segments):
         raw, a = rank_keys(distributions[0], end - start)
         harmonic, b = rank_keys(distributions[1], end - start)
         key = a if a and a == b else None
-        return {"key": key, "profile_r": min(raw[0]["r"], harmonic[0]["r"]) if key else None,
+        pair, reason = key_pair(raw, harmonic, distributions) if key is None else ([], None)
+        return {"key": key, "candidates": pair, "candidate_reason": reason, "profile_r": min(raw[0]["r"], harmonic[0]["r"]) if key else None,
                 "raw": raw[:12], "harmonic": harmonic[:12]}
     global_result = evaluate(0, duration)
     local = []

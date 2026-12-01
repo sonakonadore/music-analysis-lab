@@ -206,6 +206,20 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(pulse_candidates(np.zeros_like(t), fps), [])
         self.assertEqual(pulse_candidates(strength[:3*fps], fps), [])
 
+    def test_key_pair_display_policy(self):
+        from lab.harmony import key_pair
+        def ranked(first, second):
+            return [{"key": "B major", "r": first}, {"key": "G♯ minor", "r": second}]
+        pitches = np.ones((2, 12))
+        raw = ranked(.71, .60)
+        self.assertEqual(key_pair(raw, ranked(.70, .69), pitches),
+                         (["B major", "G♯ minor"], "close_scores"))
+        self.assertEqual(key_pair(raw, list(reversed(ranked(.67, .69))), pitches),
+                         (["B major", "G♯ minor"], "different_winners"))
+        self.assertEqual(key_pair(raw, ranked(.48, .47), pitches), ([], None))
+        self.assertEqual(key_pair(raw, ranked(.70, .60), pitches), ([], None))
+        self.assertEqual(key_pair(raw, ranked(.70, .69), np.eye(2, 12)), ([], None))
+
     def test_tempo_crosscheck(self):
         from lab.analysis import pulse_candidates, select_tempo
         fps = 100

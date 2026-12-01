@@ -308,23 +308,32 @@ function currentHeat(r) {
   return r.channel_results[Math.min(heatChannel, r.channel_results.length - 1)];
 }
 
+function pairReason(evidence) {
+  return evidence.candidate_reason === "different_winners" ? "원본·감쇠본의 1위가 다름" : "두 후보의 점수가 비슷함";
+}
+
+function keyLabel(evidence) {
+  if (evidence?.candidates?.length) return evidence.candidates.join(" / ") + " · " + pairReason(evidence);
+  return evidence?.key || "추정 보류";
+}
+
 function stats(r) {
   const s = r.summary;
   const rates = r.pulse_candidates_bpm || [];
   const ambiguous = r.tempo_ambiguous === true;
-  const tempoNote = [ambiguous ? "박 단위 추정 보류" : s.bpm == null ? "추정 보류" : "곡 전체 · 추정"];
+  const tempoNote = [ambiguous ? "반속·배속 후보" : s.bpm == null ? "추정 보류" : "곡 전체 · 추정"];
   if (rates.length && !ambiguous) tempoNote.push("반복 후보 " + rates.map(x => num(x, 1)).join(" / ") + " BPM");
   if (r.key_grid?.tempo_source === "manual") tempoNote.push("구간 기준 " + num(r.key_grid.pulse_bpm, 1) + " BPM · 직접 지정");
-  const keyNote = [s.key ? "곡 전체 · 추정" : "곡 전체 · 추정 보류"];
-  if (!s.key && r.key_evidence) {
-    for (const [view, label] of [["raw", "원본"], ["harmonic", "감쇠"]]) {
-      const first = r.key_evidence[view]?.[0];
-      if (first) keyNote.push(label + " 1위 " + esc(first.key));
-    }
+  const evidence = r.key_evidence;
+  const pair = evidence?.candidates || [];
+  const keyValue = pair.length ? pair.map(k => '<span class="channel-level">' + esc(k) + '</span>').join("") : esc(s.key || "—");
+  const keyNote = [pair.length ? pairReason(evidence) : s.key ? "곡 전체 · 추정" : "곡 전체 · 추정 보류"];
+  if (evidence?.candidate_reason === "different_winners") {
+    keyNote.push("원본 1위 " + esc(evidence.raw[0].key), "감쇠 1위 " + esc(evidence.harmonic[0].key));
   }
   const data = [
     ["Tempo", "bpm", ambiguous ? rates.map(x => '<span class="channel-level">' + num(x, 1) + ' <small>BPM</small></span>').join("") : num(s.bpm, 1), ambiguous ? "" : "BPM", tempoNote.join("<br>")],
-    ["Key", "key", s.key || "—", "", keyNote.join("<br>")],
+    ["Key", "key", keyValue, "", keyNote.join("<br>")],
     ["RMS level", "rms", channelLevels(r, "rms_dbfs"), "", "Full recording · dBFS"],
     ["Centroid", "centroid", num(s.centroid, 0), "Hz", "Frame mean"]
   ];
@@ -402,7 +411,7 @@ function keyPanel(f) {
     (region === i ? ' selected' : '') + '>' + kinds[v.kind] + ' · ' + span(v) + '</option>').join('');
   return '<section class="card topgap"><div class="cardhead"><h2>Key candidates ' + info("key") +
     '</h2><label>분석 구간 <select id="key-region"><option value="-1">곡 전체</option>' + options +
-    '</select></label></div><div class="wrap"><p>대표 키　<strong>' + esc(evidence.key || '추정 보류') +
+    '</select></label></div><div class="wrap"><p>대표 키　<strong>' + esc(keyLabel(evidence)) +
     '</strong></p><table id="key-ranks"><thead><tr><th>순위</th><th>원본</th><th>r</th><th>타악기 감쇠</th><th>r</th></tr></thead><tbody>' +
     (ranks.join('') || '<tr><td colspan="5">키 후보를 비교할 음정 정보가 부족합니다.</td></tr>') +
     '</tbody></table><p class="footnote">r은 음고 분포와 장·단조 프로필의 유사도입니다. 두 분석에서 같은 후보가 충분히 앞설 때 대표 키를 표시합니다.</p></div></section>' +
@@ -410,7 +419,7 @@ function keyPanel(f) {
     '</div><div class="wrap"><p id="key-grid-status">' + esc(setup) + '</p>' + (regions[0]?.kind === 'whole' ?
     '<p class="footnote">기준 박과 박자표가 있어야 8마디를 나눌 수 있어요. 알고 있는 값은 직접 입력할 수 있습니다.</p>' :
     '<table id="key-regions"><thead><tr><th>구간</th><th>시간</th><th>대표 키</th><th>원본 1위</th><th>감쇠 1위</th></tr></thead><tbody>' +
-    regions.map(v => '<tr><td>' + kinds[v.kind] + '</td><td>' + span(v) + '</td><td>' + esc(v.key || '추정 보류') +
+    regions.map(v => '<tr><td>' + kinds[v.kind] + '</td><td>' + span(v) + '</td><td>' + esc(keyLabel(v)) +
       '</td><td>' + esc(v.raw[0]?.key || '—') + '</td><td>' + esc(v.harmonic[0]?.key || '—') + '</td></tr>').join('') +
     '</tbody></table>') + '</div></section>';
 }
@@ -517,7 +526,7 @@ const comparisonRows = [
 function comparisonTable(rs) {
   return '<div class="wrap"><table><thead><tr><th>지표</th>' + rs.map(r => '<th>' + esc(r.name) + '</th>').join("") +
     '</tr></thead><tbody>' + comparisonRows.map(([name, term, k, unit, d]) => '<tr><th>' + name + ' ' + info(term) +
-      '</th>' + rs.map(r => '<td>' + (k === "key" ? esc(r.summary[k] || "추정 보류") : k.endsWith("dbfs") ? channelLevels(r, k) : num(r.summary[k], d)) + ' ' + unit + '</td>').join("") + '</tr>').join("") + ['duration',
+      '</th>' + rs.map(r => '<td>' + (k === "key" ? esc(keyLabel(r.key_evidence || r.summary)) : k === "bpm" && r.tempo_ambiguous ? r.pulse_candidates_bpm.map(v => num(v,d)).join(" / ") : k.endsWith("dbfs") ? channelLevels(r, k) : num(r.summary[k], d)) + ' ' + unit + '</td>').join("") + '</tr>').join("") + ['duration',
       'gain'
     ].map(k => '<tr><th>' + (k === "duration" ? "Duration (s)" : "Applied gain (dB)") + '</th>' + rs.map(r => '<td>' +
       num(k === "duration" ? r.source.duration : r.settings.applied_gain_db, 2) + '</td>').join("") + '</tr>').join(

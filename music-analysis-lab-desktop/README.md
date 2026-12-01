@@ -4,7 +4,7 @@ Finder에서 여는 Music Analysis Lab 데스크톱 앱입니다. Apple Silicon 
 
 ## 설치와 실행
 
-1. **Music Analysis Lab 1.3.0 - macOS.zip**을 더블클릭해 압축을 풉니다.
+1. **Music Analysis Lab 1.3.1 - macOS.zip**을 더블클릭해 압축을 풉니다.
 2. **Music Analysis Lab.app**을 사용자 응용 프로그램 폴더(`~/Applications`)로 옮깁니다. Studio Library와 각각 독립된 아이콘으로 나타납니다.
 3. 앱을 열고 기본 예제의 파형이 표시되면 **⌘O** 또는 **음원 추가**로 WAV, MP3, FLAC를 엽니다. Finder에서 앱 아이콘이나 앱 창으로 파일을 드래그해도 됩니다.
 
