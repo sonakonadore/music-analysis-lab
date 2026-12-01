@@ -11,9 +11,8 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
-PITCHES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
-MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
-MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+from .harmony import METERS, PITCHES, analyze_keys, key_estimate, key_grid
+
 MAX_SECONDS = 600
 
 
@@ -24,7 +23,17 @@ class Settings:
     hop_length: int = 512
     normalize: bool = False
 
+    meter: str = "auto"
+    pulse_bpm: float | None = None
+    downbeat: float | None = None
+
     def __post_init__(self):
+        if self.meter != "auto" and self.meter not in METERS:
+            raise ValueError("지원하는 박자표를 선택하세요.")
+        if self.pulse_bpm is not None and not 20 <= self.pulse_bpm <= 400:
+            raise ValueError("기준 BPM은 20~400 사이여야 합니다.")
+        if self.downbeat is not None and not 0 <= self.downbeat < MAX_SECONDS:
+            raise ValueError("첫 마디 시작 시간을 확인하세요.")
         if self.sample_rate not in (22050, 44100, 48000) or self.n_fft not in (
             1024,
             2048,
@@ -96,30 +105,6 @@ def db(value):
 def values(a, digits=6):
     a = np.asarray(a, dtype="float64")
     return np.round(a, digits).tolist()
-
-
-def key_estimate(distribution, seconds):
-    """Pearson correlation with 24 rotated Krumhansl–Kessler profiles."""
-    if seconds < 2 or max(distribution) <= 0 or np.std(distribution) < 1e-8:
-        return None, None
-    candidates = sorted(
-        (
-            (
-                float(np.corrcoef(distribution, np.roll(profile, i))[0, 1]),
-                f"{pitch} {mode}",
-            )
-            for mode, profile in (("major", MAJOR), ("minor", MINOR))
-            for i, pitch in enumerate(PITCHES)
-        ),
-        reverse=True,
-    )
-    score, key = candidates[0]
-    supported = np.sum(distribution >= np.max(distribution) * 0.2)
-    return (
-        key
-        if supported >= 3 and score >= 0.55 and score - candidates[1][0] >= 0.025
-        else None
-    ), score
 
 
 def waveform(y, sr):
@@ -279,23 +264,6 @@ def analyze(data, name, cfg=Settings()):
     heat /= divisor
     chroma_sum = chroma.sum(axis=1, dtype="float64")
     pitch = chroma_sum / max(1e-30, chroma_sum.sum())
-    key, score = key_estimate(pitch, duration)
-    # Local tonal estimates use six-second windows sampled every three seconds.
-    local_keys = []
-    for left in np.arange(0, duration, 3):
-        right = min(duration, left + 6)
-        if right - left < 2:
-            break
-        segment = chroma[:, (t >= left) & (t < right)].sum(axis=1, dtype="float64")
-        label, local_r = key_estimate(segment / max(1e-30, segment.sum()), right - left)
-        local_keys.append(
-            {
-                "start": float(left),
-                "end": float(right),
-                "key": label,
-                "profile_r": local_r,
-            }
-        )
     # Log-mel spectral flux, peak picking and dynamic-programming beat tracking.
     mel_db = 10 * np.log10(np.maximum(mel, 1e-12))
     strength = librosa.onset.onset_strength(
@@ -309,6 +277,10 @@ def analyze(data, name, cfg=Settings()):
         )
         if len(tracked) >= 3:
             bpm, beats = float(np.asarray(tempo).item()), tracked
+    if cfg.downbeat is not None and cfg.downbeat >= duration:
+        raise ValueError("첫 마디 시작은 음원 길이보다 짧아야 합니다.")
+    grid, segments = key_grid(duration, t[beats], strength, sr / hop, bpm, cfg, cols["rms"])
+    tonal, local_keys = analyze_keys(y, sr, duration, segments)
     active = cols["rms"] > 1e-8
 
     def mean_active(k):
@@ -332,7 +304,7 @@ def analyze(data, name, cfg=Settings()):
         "high": np.max([c["wave"]["high"] for c in channels], axis=0).tolist(),
     }
     return {
-        "schema": 2,
+        "schema": 3,
         "name": name,
         "sha256": sha256(data).hexdigest(),
         "source": meta,
@@ -342,7 +314,8 @@ def analyze(data, name, cfg=Settings()):
             "center": True,
             "padding": "zero",
             "channel_mode": "preserve source channels",
-            "rhythm_harmony_input": "mean channel power",
+            "rhythm_input": "mean channel power",
+            "key_input": "raw and harmonic channel CQT magnitudes, 22050 Hz, hop 512, A4=440 Hz",
             "roll_percent": 0.85,
             "mel_bands": 64,
             "normalization_target_dbfs": -1 if cfg.normalize else None,
@@ -354,8 +327,8 @@ def analyze(data, name, cfg=Settings()):
             "peak": peak,
             "peak_dbfs": db(peak),
             "bpm": bpm,
-            "key": key,
-            "key_profile_r": score,
+            "key": tonal["key"],
+            "key_profile_r": tonal["profile_r"],
             "centroid": mean_active("centroid"),
             "bandwidth": mean_active("bandwidth"),
             "rolloff": mean_active("rolloff"),
@@ -370,6 +343,8 @@ def analyze(data, name, cfg=Settings()):
         "pitch": values(pitch),
         "onsets": values(t[onsets]),
         "beats": values(t[beats]),
+        "key_evidence": tonal,
+        "key_grid": grid,
         "local_keys": local_keys,
         "heat": {
             "t": values((starts + (divisor - 1) / 2) * hop / sr),

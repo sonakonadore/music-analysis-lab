@@ -20,6 +20,6 @@ python3.13 -m venv .venv
 
 ## 측정 및 검증
 
-기본 분석 조건은 48 kHz, Hann 창, FFT 2,048, hop 512입니다. 원본이 모노이면 한 채널을, 스테레오이면 L/R을 분석합니다. 레퍼런스 비교에서는 모든 파일에 공통 샘플레이트를 적용하고 파일별 피크 정규화 시 채널 간 레벨 차이를 보존합니다. BPM·조성은 전체 채널의 파워를 종합해 추정합니다.
+기본 분석 조건은 48 kHz, Hann 창, FFT 2,048, hop 512입니다. 원본이 모노이면 한 채널을, 스테레오이면 L/R을 분석합니다. 레퍼런스 비교에서는 모든 파일에 공통 샘플레이트를 적용하고 파일별 피크 정규화 시 채널 간 레벨 차이를 보존합니다. BPM은 전체 채널의 파워를 종합해 추정합니다. 조성은 원본과 타악기 감쇠본에서 따로 순위를 계산하고 두 결과가 일치하는지 확인합니다.
 
 엔진과 업로드 경로는 `music-analysis-lab` 폴더에서 `.venv/bin/python -m unittest discover -s tests -v`로 검사합니다. [분석 알고리즘](music-analysis-lab/docs/ALGORITHMS.md) · [테스트 결과와 한계](music-analysis-lab/docs/VALIDATION.md)

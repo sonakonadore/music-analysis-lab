@@ -156,9 +156,10 @@ async function json(url, options) {
 }
 
 function signature(cfg, norm) {
-  return [cfg.sample_rate, cfg.n_fft, cfg.hop_length, norm].join("/")
+  return [cfg.sample_rate, cfg.n_fft, cfg.hop_length, norm, cfg.meter || "auto", cfg.pulse_bpm ?? "", cfg.downbeat ?? ""].join("/")
 }
-async function measured(f, cfg = state.cfg, norm = false) {
+async function measured(f, cfg = state.cfg, norm = false, grid = f.grid) {
+  cfg = {...cfg, ...grid};
   const key = signature(cfg, norm);
   if (f.cache.has(key)) return f.cache.get(key);
   const form = new FormData();
@@ -368,6 +369,67 @@ function levelGraph(r) {
 
 }
 
+function keyPanel(f) {
+  const r = f.raw, grid = r.key_grid, regions = r.local_keys;
+  if (!grid || !r.key_evidence) return '<p class="footnote">새 키 분석을 보려면 앱과 분석 엔진을 다시 열어 주세요.</p>';
+  const region = f.keyRegion ?? -1;
+  const evidence = regions[region] || r.key_evidence;
+  const kinds = {whole:"곡 전체", intro:"첫 마디 전", "16_bars":"16마디", tail:"마지막 구간"};
+  const span = v => num(v.start, 2) + '–' + num(v.end, 2) + '초';
+  const rankCell = v => v ? '<td>' + esc(v.key) + '</td><td>' + num(v.r, 3) + '</td>' : '<td>—</td><td>—</td>';
+  const ranks = Array.from({length: Math.max(evidence.raw.length, evidence.harmonic.length)}, (_, i) => '<tr><td>' + (i+1) + '</td>' + rankCell(evidence.raw[i]) +
+    rankCell(evidence.harmonic[i]) + '</tr>');
+  const meter = grid.meter ? grid.meter + (grid.meter_source === 'manual' ? ' · 직접 지정' : ' · 추정') : '박자표 추정 보류';
+  const first = {estimated:'강세로 추정', first_beat:'첫 검출 박 기준', file_start:'파일 시작 기준', manual:'직접 지정'};
+  const anchor = grid.anchor == null ? '' : ' · 첫 마디 ' + num(grid.anchor, 2) + '초 (' + first[grid.anchor_source] + ')';
+  const setup = meter + (grid.pulse_bpm ? ' · ' + num(grid.pulse_bpm, 1) + ' BPM (' +
+    (grid.meter?.endsWith('/8') ? '점4분음표' : grid.meter ? '4분음표' : '검출 박') +
+    (grid.tempo_source === 'manual' ? ', 직접 지정)' : ', 추정)') : '') + anchor;
+  const options = regions.map((v, i) => v.kind === 'whole' ? '' : '<option value="' + i + '"' +
+    (region === i ? ' selected' : '') + '>' + kinds[v.kind] + ' · ' + span(v) + '</option>').join('');
+  return '<section class="card topgap"><div class="cardhead"><h2>Key candidates ' + info("key") +
+    '</h2><label>분석 구간 <select id="key-region"><option value="-1">곡 전체</option>' + options +
+    '</select></label></div><div class="wrap"><p>대표 키　<strong>' + esc(evidence.key || '추정 보류') +
+    '</strong></p><table id="key-ranks"><thead><tr><th>순위</th><th>원본</th><th>r</th><th>타악기 감쇠</th><th>r</th></tr></thead><tbody>' +
+    (ranks.join('') || '<tr><td colspan="5">키 후보를 비교할 음정 정보가 부족합니다.</td></tr>') +
+    '</tbody></table><p class="footnote">r은 음고 분포와 장·단조 프로필의 유사도입니다. 두 분석에서 같은 후보가 충분히 앞설 때 대표 키를 표시합니다.</p></div></section>' +
+    '<section class="card topgap"><div class="cardhead"><h2>16마디 구간</h2>' + btn('keyGrid','구간 기준 설정','settings') +
+    '</div><div class="wrap"><p id="key-grid-status">' + esc(setup) + '</p>' + (regions[0]?.kind === 'whole' ?
+    '<p class="footnote">기준 박과 박자표가 있어야 16마디를 나눌 수 있어요. 알고 있는 값은 직접 입력할 수 있습니다.</p>' :
+    '<table id="key-regions"><thead><tr><th>구간</th><th>시간</th><th>대표 키</th><th>원본 1위</th><th>감쇠 1위</th></tr></thead><tbody>' +
+    regions.map(v => '<tr><td>' + kinds[v.kind] + '</td><td>' + span(v) + '</td><td>' + esc(v.key || '추정 보류') +
+      '</td><td>' + esc(v.raw[0]?.key || '—') + '</td><td>' + esc(v.harmonic[0]?.key || '—') + '</td></tr>').join('') +
+    '</tbody></table>') + '</div></section>';
+}
+
+function gridDialog() {
+  const f = active(), g = f.grid || {};
+  modal("HARMONY", "이 곡의 구간 기준",
+    '<p class="help">단순박자는 4분음표, 6/8·9/8·12/8은 점4분음표 한 개를 한 박으로 셉니다. 입력한 값은 이 곡의 구간 분석에 적용됩니다.</p><div class="formgrid">' +
+    field("박자표", '<select id="grid-meter"><option value="auto">자동 추정</option>' +
+      opts(["2/4","3/4","4/4","6/8","9/8","12/8"], g.meter) + '</select>') +
+    field("기준 BPM", '<input id="grid-bpm" type="number" min="20" max="400" step="any" placeholder="자동" value="' + (g.pulse_bpm ?? '') + '">') +
+    field("첫 마디 시작 (초)", '<input id="grid-anchor" type="number" min="0" step="any" placeholder="자동" value="' + (g.downbeat ?? '') + '">') +
+    '</div>' + btn("applyGrid", "구간 다시 분석", "settings", "primary"));
+}
+
+async function applyGrid() {
+  const f = active(), grid = {meter: $("grid-meter").value};
+  for (const [id, property] of [["grid-bpm","pulse_bpm"], ["grid-anchor","downbeat"]]) {
+    const input = $(id);
+    if (!input.reportValidity()) return;
+    if (input.value !== '') grid[property] = input.valueAsNumber;
+  }
+  if (grid.downbeat >= f.raw.source.duration) { toast("첫 마디 시작은 곡 길이보다 짧아야 합니다."); return; }
+  $("dialog").close();
+  await busy("이 곡의 구간 다시 분석 중…", async () => {
+    const raw = await measured(f, state.cfg, false, grid);
+    const norm = state.normalized ? await measured(f, state.cfg, true, grid) : null;
+    Object.assign(f, {grid, raw, norm, keyRegion:-1});
+    render();
+  });
+}
+
 function audioPage() {
   const f = active(),
     r = f.raw,
@@ -413,10 +475,7 @@ function audioPage() {
   } else {
     body = '<div class="two">' + graph("Chromagram", "chroma", "chroma", () => drawHeat("chroma", r, "chroma")) +
       graph("Pitch class distribution", "pitch", "pitch", () => bars("pitch", [r], "pitch")) +
-      '</div><section class="card topgap"><div class="cardhead"><h2>Local key estimates ' + info("key") +
-      '</h2></div><div class="wrap"><table><tr><th>구간 (s)</th><th>추정 조성</th><th>프로필 r</th></tr>' + r.local_keys.map(
-        v => '<tr><td>' + num(v.start) + ' – ' + num(v.end) + '</td><td>' + (v.key || "추정 보류") + '</td><td>' + num(v
-          .profile_r, 2) + '</td></tr>').join("") + '</table></div></section>';
+      '</div>' + keyPanel(f);
   }
   return '<div class="toolbar">' + fileSelect() + tag("원본 레벨") + ' ' + btn("export", "분석 내보내기", "download") +
     '</div>' + waveform(f) + '<div class="topgap">' + stats(r) + '</div><div class="tabs">' + ["Time", "Frequency",
@@ -694,7 +753,7 @@ function showTerm(k) {
 function settingsDialog() {
   const c = state.cfg;
   modal("ANALYSIS PARAMETERS", "분석 설정",
-    '<p class="help">원본 채널을 유지해 레벨과 스펙트럼을 분석합니다. BPM과 조성은 전체 채널의 파워를 종합해 곡당 하나씩 추정합니다.</p><div class="formgrid">' + field("Sample rate (Hz)",
+    '<p class="help">원본 채널을 유지해 레벨과 스펙트럼을 분석합니다. BPM은 채널 파워를 종합해 추정하고, 대표 키는 원본과 타악기 감쇠본의 후보를 비교합니다.</p><div class="formgrid">' + field("Sample rate (Hz)",
       '<select id="cfg-sr">' + opts([22050, 44100, 48000], c.sample_rate) + '</select>') + field("FFT size",
       '<select id="cfg-fft">' + opts([1024, 2048, 4096], c.n_fft) + '</select>') + field("Hop length",
       '<select id="cfg-hop">' + opts([256, 512, 1024], c.hop_length) + '</select>') +
@@ -860,6 +919,8 @@ async function play() {
   }
 }
 const actions = {
+  keyGrid: gridDialog,
+  applyGrid,
   upload: () => $("upload").click(),
   settings: settingsDialog,
   apply: applySettings,
@@ -936,6 +997,10 @@ document.addEventListener("change", async e => {
     const id = +el.dataset.choose;
     el.checked ? state.selected.add(id) : state.selected.delete(id);
     render()
+  }
+  if (el.id === "key-region") {
+    active().keyRegion = Number(el.value);
+    render();
   }
   if (el.id === "heat-channel") {
     heatChannel = Number(el.value);

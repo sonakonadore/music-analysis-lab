@@ -4,7 +4,7 @@ Finder에서 여는 Music Analysis Lab 데스크톱 앱입니다. Apple Silicon 
 
 ## 설치와 실행
 
-1. **Music Analysis Lab 1.1.2 - macOS.zip**을 더블클릭해 압축을 풉니다.
+1. **Music Analysis Lab 1.2.0 - macOS.zip**을 더블클릭해 압축을 풉니다.
 2. **Music Analysis Lab.app**을 사용자 응용 프로그램 폴더(`~/Applications`)로 옮깁니다. Studio Library와 각각 독립된 아이콘으로 나타납니다.
 3. 앱을 열고 기본 예제의 파형이 표시되면 **⌘O** 또는 **음원 추가**로 WAV, MP3, FLAC를 엽니다. Finder에서 앱 아이콘이나 앱 창으로 파일을 드래그해도 됩니다.
 
@@ -12,7 +12,7 @@ Finder에서 여는 Music Analysis Lab 데스크톱 앱입니다. Apple Silicon 
 
 ## 스테레오 분석
 
-기본 분석 샘플레이트는 48 kHz이며 입력 채널을 유지합니다. Audio Analysis의 Time 탭은 채널별 RMS와 피크, Frequency 탭은 채널별 크기 스펙트럼과 L·R 또는 L+R 평균 파워 스펙트로그램을 표시합니다. 모노 파일은 Mono 한 줄, 스테레오 파일은 L/R, 다채널 파일은 파일 순서대로 표시합니다. 전체 BPM과 조성은 채널별 파워를 평균한 후 각 한 번 추정합니다. 정규화는 가장 높은 채널 피크를 기준으로 같은 게인을 적용합니다.
+기본 분석 샘플레이트는 48 kHz이며 입력 채널을 유지합니다. Audio Analysis의 Time 탭은 채널별 RMS와 피크, Frequency 탭은 채널별 크기 스펙트럼과 L·R 또는 L+R 평균 파워 스펙트로그램을 표시합니다. 모노 파일은 Mono 한 줄, 스테레오 파일은 L/R, 다채널 파일은 파일 순서대로 표시합니다. Harmony에서는 원본과 타악기 감쇠본의 키 후보 12위까지 비교합니다. 구간 기준 설정에서 이 곡의 박자표·기준 BPM·첫 마디 시작을 지정할 수 있습니다. 정규화는 가장 높은 채널 피크를 기준으로 같은 게인을 적용합니다.
 
 ## 사용 방법
 

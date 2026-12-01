@@ -112,9 +112,19 @@ func checkApp() async throws {
         try await until("document.querySelector('#heat-channel').value==='-1' && document.querySelector('#mel').nextElementSibling.textContent.includes('L+R')")
         let combinedPlots = try await js("return {stft:document.querySelector('#stft').data[0].z,mel:document.querySelector('#mel').data[0].z}") as! [String:[[Double]]]
 
+        try await click("[data-tab='Harmony']")
+        try await until("document.querySelectorAll('#key-ranks tbody tr').length===12")
+        try await click("[data-action=keyGrid]")
+        _ = try await js("document.querySelector('#grid-meter').value='6/8';document.querySelector('#grid-bpm').value='120';document.querySelector('#grid-anchor').value='0.25';return true")
+        try await click("[data-action=applyGrid]")
+        try await until("document.querySelector('#key-grid-status')?.textContent.includes('6/8') && document.querySelectorAll('#key-regions tbody tr').length===2")
+        _ = try await js("const s=document.querySelector('#key-region');s.value='0';s.dispatchEvent(new Event('change',{bubbles:true}));return true")
+        try await until("document.querySelector('#key-ranks tbody').textContent.includes('부족')")
         try await click("[data-action=export]")
         let object = try JSONSerialization.jsonObject(with:try await saveAs("#export-0","stereo.json")) as! [String:Any]
         let result = (object["results"] as! [[String:Any]])[0]
+        let grid = result["key_grid"] as! [String:Any]
+        try require(grid["meter"] as? String == "6/8" && grid["anchor"] as? Double == 0.25, "Exported manual meter")
         let heat = result["heat"] as! [String:Any]
         try require(combinedPlots["stft"] == Array((heat["db"] as! [[Double]]).dropFirst()), "Combined STFT heatmap")
         try require(combinedPlots["mel"] == heat["mel_db"] as? [[Double]], "Combined mel heatmap")

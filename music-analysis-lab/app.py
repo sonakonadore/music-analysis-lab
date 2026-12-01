@@ -65,6 +65,9 @@ def settings(form):
         int(form.get("n_fft", 2048)),
         int(form.get("hop_length", 512)),
         form.get("normalize") in ("true", True),
+        str(form.get("meter", "auto")),
+        float(form["pulse_bpm"]) if form.get("pulse_bpm") not in (None, "") else None,
+        float(form["downbeat"]) if form.get("downbeat") not in (None, "") else None,
     )
 
 

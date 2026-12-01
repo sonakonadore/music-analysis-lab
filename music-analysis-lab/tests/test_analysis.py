@@ -164,7 +164,65 @@ class AnalysisTests(unittest.TestCase):
             audio.append(sum(notes))
         r = analyze(wav_bytes(np.concatenate(audio), SR), "cadence.wav")
         self.assertEqual(r["summary"]["key"], "C major")
-        self.assertGreater(len(r["local_keys"]), 2)
+        self.assertEqual(r["local_keys"][0]["start"], 0)
+        self.assertEqual(r["local_keys"][-1]["end"], r["source"]["duration"])
+        for view in ("raw", "harmonic"):
+            self.assertEqual(r["key_evidence"][view][0]["key"], "C major")
+            self.assertEqual(len(r["key_evidence"][view]), 12)
+
+    def test_meter_and_tonal_windows(self):
+        from lab.harmony import key_grid
+        frame_rate, beat = 100, .6
+        beats = .2 + np.arange(104) * beat
+        duration = beats[-1] + beat
+        for meter, count, divisions in [("3/4", 3, 2), ("6/8", 2, 3), ("12/8", 4, 3), ("4/4", 4, 2)]:
+            strength = np.zeros(round(duration * frame_rate) + 1)
+            for i, start in enumerate(beats):
+                for j in range(divisions):
+                    frame = round((start + beat * j / divisions) * frame_rate)
+                    strength[frame] = .2 if j else (1 if i % count == 0 else .45)
+            grid, windows = key_grid(duration, beats, strength, frame_rate, 100, Settings())
+            self.assertEqual(grid["estimated_meter"], meter)
+            self.assertAlmostEqual(grid["anchor"], .2)
+            self.assertEqual(windows[0][2], "intro")
+            self.assertAlmostEqual(windows[1][1] - windows[1][0], 16 * count * beat)
+            self.assertEqual(windows[-1][1], duration)
+        flat = np.zeros(round(duration * frame_rate) + 1)
+        grid, windows = key_grid(duration, beats, flat, frame_rate, 100, Settings())
+        self.assertIsNone(grid["meter"])
+        self.assertEqual(windows, [(0., duration, "whole")])
+        grid, windows = key_grid(duration, [], flat, frame_rate, None,
+                                 Settings(meter="6/8", pulse_bpm=120, downbeat=0.))
+        self.assertEqual(windows[0], (0., 16., "16_bars"))
+        self.assertEqual(grid["anchor_source"], "manual")
+
+    def test_meter_from_accented_wav(self):
+        sr, beat = 22050, .6
+        t = np.arange(round(.045 * sr)) / sr
+        for meter, count, divisions in [("3/4", 3, 2), ("6/8", 2, 3), ("12/8", 4, 3), ("4/4", 4, 2)]:
+            with self.subTest(meter=meter):
+                y = np.zeros(round((48 * beat + .5) * sr))
+                for i in range(48 * divisions):
+                    start = round((.1 + i * beat / divisions) * sr)
+                    if i % (count * divisions) == 0:
+                        hz, amp = 110, .95
+                    elif i % divisions == 0:
+                        hz, amp = 700, .35
+                    else:
+                        hz, amp = 3200, .13
+                    y[start:start + len(t)] += amp * np.sin(2 * np.pi * hz * t) * np.exp(-95 * t)
+                r = analyze(wav_bytes(y, sr), "meter.wav", Settings(sample_rate=sr))
+                self.assertEqual(r["key_grid"]["estimated_meter"], meter)
+                self.assertAlmostEqual(r["key_grid"]["anchor"], .1, delta=.06)
+
+    def test_upload_with_manual_compound_meter(self):
+        response = app.test_client().post("/api/analyze", data={
+            "audio": (BytesIO(SINE), "tone.wav"), "meter": "6/8", "pulse_bpm": "120", "downbeat": "0.25"
+        })
+        self.assertEqual(response.status_code, 200)
+        grid = response.json["key_grid"]
+        self.assertEqual((grid["meter"], grid["beats_per_bar"], grid["anchor"]), ("6/8", 2, .25))
+        self.assertEqual([part["kind"] for part in response.json["local_keys"]], ["intro", "tail"])
 
     def test_heatmap_and_distribution(self):
         r = self.tone
