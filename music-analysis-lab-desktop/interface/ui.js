@@ -673,7 +673,7 @@ function filterGlossary(value) {
     const matchesTitle = group.querySelector("h2").textContent.includes(query);
     let matches = 0;
     for (const row of group.querySelectorAll(".termcard")) {
-      const visible = matchesTitle || terms[row.dataset.info].join(" ").toLowerCase().includes(query);
+      const visible = matchesTitle || terms[row.dataset.info].flat().join(" ").toLowerCase().includes(query);
       row.hidden = !visible;
       if (visible) matches++;
     }
@@ -842,11 +842,16 @@ function modal(tag, title, html) {
 }
 
 function showTerm(k) {
-  const v = terms[k];
-  modal("METRIC GUIDE", v[0], '<p class="muted">' + v[1] + ' · ' + v[4] + '</p><h3>개념</h3><p>' + v[2] +
-    '</p><h3>계산 원리</h3><pre>' + esc(v[3]) + '</pre><h3>음악 제작에서</h3><p>' + v[5] + '</p><h3>해석 시 주의</h3><p>' + v[6] +
-    '</p>' + (v[7] ? '<p class="topgap"><a href="' + docURL(v[7]) +
-      '" target="_blank" rel="noopener noreferrer">librosa 공식 문서 ↗</a></p>' : ""));
+  const [name, korean, concept, formula, unit, use, plain, cautions, reference] = terms[k];
+  modal("METRIC GUIDE", name,
+    '<p class="muted">' + esc(korean) + ' · ' + esc(unit) + '</p>' +
+    '<h3>개념</h3><p>' + esc(concept) + '</p>' +
+    '<h3>계산 원리</h3><pre>' + esc(formula) + '</pre>' +
+    '<h3>음악 제작 시</h3><p>' + esc(use) + '</p>' +
+    '<h3>쉽게 말해서</h3><p>' + esc(plain) + '</p>' +
+    '<h3>해석 시 주의</h3><p>' + cautions.map(esc).join('<br>') + '</p>' +
+    (reference ? '<p class="topgap"><a class="metric-reference" href="' + docURL(reference) +
+      '" target="_blank" rel="noopener noreferrer">librosa 공식 문서 ↗</a></p>' : ''));
 }
 
 function settingsDialog() {
