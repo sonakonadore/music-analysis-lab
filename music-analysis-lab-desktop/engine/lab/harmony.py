@@ -15,6 +15,7 @@ PROFILES /= np.linalg.norm(PROFILES, axis=1, keepdims=True)
 METERS = {"2/4": (2, 2), "3/4": (3, 2), "4/4": (4, 2),
           "6/8": (2, 3), "9/8": (3, 3), "12/8": (4, 3)}
 RATE, HOP = 22050, 512
+BARS_PER_REGION = 8
 
 
 def rank_keys(distribution, seconds):
@@ -125,7 +126,7 @@ def key_grid(duration, beat_times, strength, frame_rate, bpm, cfg, beat_energy=N
         beats = np.arange(origin, duration, 60 / pulse)
     guess, phases = meter_evidence(beats, strength, frame_rate, beat_energy)
     meter = guess if cfg.meter == "auto" else cfg.meter
-    meta = {"estimated_meter": guess, "meter": meter, "pulse_bpm": pulse,
+    meta = {"bars_per_region": BARS_PER_REGION, "estimated_meter": guess, "meter": meter, "pulse_bpm": pulse,
             "meter_source": "auto" if cfg.meter == "auto" else "manual",
             "tempo_source": "manual" if cfg.pulse_bpm else "estimated",
             "anchor": None, "anchor_source": None, "beats_per_bar": None}
@@ -169,11 +170,11 @@ def key_grid(duration, beat_times, strength, frame_rate, bpm, cfg, beat_energy=N
     else:
         return whole()
     meta.update(anchor=float(anchor), anchor_source=source)
-    bounds = [float(t) for t in beats[::16*length] if t < duration]
+    bounds = [float(t) for t in beats[::BARS_PER_REGION * length] if t < duration]
     segments = [(0., anchor, "intro")] if anchor > 1e-6 else []
     for i, start in enumerate(bounds):
         end = bounds[i+1] if i+1 < len(bounds) else duration
-        segments.append((start, end, "16_bars" if i+1 < len(bounds) else "tail"))
+        segments.append((start, end, f"{BARS_PER_REGION}_bars" if i+1 < len(bounds) else "tail"))
     return meta, segments
 
 

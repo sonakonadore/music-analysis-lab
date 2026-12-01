@@ -107,6 +107,28 @@ def values(a, digits=6):
     return np.round(a, digits).tolist()
 
 
+def pulse_candidates(strength, frame_rate):
+    """Find distinct recurring rates in the whole-track onset envelope, independent of the beat tracker."""
+    if len(strength) < 8 * frame_rate or not np.any(strength):
+        return []
+    n_fft = 1 << int(np.ceil(np.log2(max(len(strength) * 4, 65536))))
+    hz, power = signal.periodogram(strength, fs=frame_rate, window="hann", nfft=n_fft)
+    bpm = hz * 60
+    band = (bpm >= 45) & (bpm <= 240)
+    # Ignore broad, weak peaks and multiple bins describing the same rhythm.
+    floor = max(1e-20, 10 * np.median(power[band]), .16 * np.max(power[band]))
+    peaks = signal.find_peaks(power, height=floor)[0]
+    peaks = peaks[band[peaks]]
+    result = []
+    for index in peaks[np.argsort(-power[peaks])]:
+        rate = float(bpm[index])
+        if all(abs(rate - other) > max(2., .035 * other) for other in result):
+            result.append(rate)
+        if len(result) == 2:
+            break
+    return result
+
+
 def waveform(y, sr):
     """Min/max envelope keeps isolated peaks even when the overview is reduced."""
     step = max(1, int(np.ceil(len(y) / 1800)))
@@ -343,6 +365,7 @@ def analyze(data, name, cfg=Settings()):
         "pitch": values(pitch),
         "onsets": values(t[onsets]),
         "beats": values(t[beats]),
+        "pulse_candidates_bpm": pulse_candidates(strength, sr / hop) if len(onsets) >= 3 else [],
         "key_evidence": tonal,
         "key_grid": grid,
         "local_keys": local_keys,

@@ -113,7 +113,7 @@ func checkApp() async throws {
         let combinedPlots = try await js("return {stft:document.querySelector('#stft').data[0].z,mel:document.querySelector('#mel').data[0].z}") as! [String:[[Double]]]
 
         try await click("[data-tab='Harmony']")
-        try await until("document.querySelectorAll('#key-ranks tbody tr').length===12")
+        try await until("document.querySelectorAll('#key-ranks tbody tr').length===12 && document.body.innerText.includes('8마디 구간')")
         try await click("[data-action=keyGrid]")
         _ = try await js("document.querySelector('#grid-meter').value='6/8';document.querySelector('#grid-bpm').value='120';document.querySelector('#grid-anchor').value='0.25';return true")
         try await click("[data-action=applyGrid]")
@@ -125,6 +125,7 @@ func checkApp() async throws {
         let result = (object["results"] as! [[String:Any]])[0]
         let grid = result["key_grid"] as! [String:Any]
         try require(grid["meter"] as? String == "6/8" && grid["anchor"] as? Double == 0.25, "Exported manual meter")
+        try require(grid["bars_per_region"] as? Int == 8, "Exported eight-bar grid")
         let heat = result["heat"] as! [String:Any]
         try require(combinedPlots["stft"] == Array((heat["db"] as! [[Double]]).dropFirst()), "Combined STFT heatmap")
         try require(combinedPlots["mel"] == heat["mel_db"] as? [[Double]], "Combined mel heatmap")

@@ -44,7 +44,7 @@ python3.13 -m venv .venv
 | 메뉴 | 할 수 있는 일 |
 |---|---|
 | Overview | 현재 파일 재생, 파형 구간 선택, 주요 측정값·스펙트로그램·세션 파일·설정 확인 |
-| Audio Analysis | Time, Frequency, Rhythm, Harmony 탭에서 시간별 지표, 박·온셋, 16마디 구간과 원본·감쇠본의 상위 12개 키 후보 확인 |
+| Audio Analysis | Time, Frequency, Rhythm, Harmony 탭에서 시간별 지표, 박·온셋, 8마디 구간과 원본·감쇠본의 상위 12개 키 후보 확인 |
 | Reference Comparison | 두 개 이상의 파일 선택, 원본 또는 −1 dBFS 피크 정규화, 중첩 스펙트럼·시간 궤적·대역 및 음고류 분포·수치 표 비교 |
 | Experiment Lab | 5가지 신호의 주파수·진폭·위상·길이 조절, A+B 합성, 저역/고역 통과·게인, A/B 청취·측정 |
 | Listening Notes | 선택 항목만 점수 입력, 메모 저장, 같은 파일의 측정값과 나란히 열람 |

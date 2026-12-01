@@ -309,9 +309,20 @@ function currentHeat(r) {
 
 function stats(r) {
   const s = r.summary;
+  const rates = r.pulse_candidates_bpm || [];
+  const tempoNote = [s.bpm == null ? "추정 보류" : "곡 전체 · 박 추적"];
+  if (rates.length) tempoNote.push("반복 후보 " + rates.map(x => num(x, 1)).join(" / ") + " BPM");
+  if (r.key_grid?.tempo_source === "manual") tempoNote.push("구간 기준 " + num(r.key_grid.pulse_bpm, 1) + " BPM · 직접 지정");
+  const keyNote = [s.key ? "곡 전체 · 추정" : "곡 전체 · 추정 보류"];
+  if (!s.key && r.key_evidence) {
+    for (const [view, label] of [["raw", "원본"], ["harmonic", "감쇠"]]) {
+      const first = r.key_evidence[view]?.[0];
+      if (first) keyNote.push(label + " 1위 " + esc(first.key));
+    }
+  }
   const data = [
-    ["Tempo", "bpm", num(s.bpm, 1), "BPM", s.bpm == null ? "추정 보류" : "Estimated"],
-    ["Key", "key", s.key || "—", "", s.key ? "Estimated" : "추정 보류"],
+    ["Tempo", "bpm", num(s.bpm, 1), "BPM", tempoNote.join("<br>")],
+    ["Key", "key", s.key || "—", "", keyNote.join("<br>")],
     ["RMS level", "rms", channelLevels(r, "rms_dbfs"), "", "Full recording · dBFS"],
     ["Centroid", "centroid", num(s.centroid, 0), "Hz", "Frame mean"]
   ];
@@ -374,7 +385,7 @@ function keyPanel(f) {
   if (!grid || !r.key_evidence) return '<p class="footnote">새 키 분석을 보려면 앱과 분석 엔진을 다시 열어 주세요.</p>';
   const region = f.keyRegion ?? -1;
   const evidence = regions[region] || r.key_evidence;
-  const kinds = {whole:"곡 전체", intro:"첫 마디 전", "16_bars":"16마디", tail:"마지막 구간"};
+  const kinds = {whole:"곡 전체", intro:"첫 마디 전", "8_bars":"8마디", tail:"마지막 구간"};
   const span = v => num(v.start, 2) + '–' + num(v.end, 2) + '초';
   const rankCell = v => v ? '<td>' + esc(v.key) + '</td><td>' + num(v.r, 3) + '</td>' : '<td>—</td><td>—</td>';
   const ranks = Array.from({length: Math.max(evidence.raw.length, evidence.harmonic.length)}, (_, i) => '<tr><td>' + (i+1) + '</td>' + rankCell(evidence.raw[i]) +
@@ -393,9 +404,9 @@ function keyPanel(f) {
     '</strong></p><table id="key-ranks"><thead><tr><th>순위</th><th>원본</th><th>r</th><th>타악기 감쇠</th><th>r</th></tr></thead><tbody>' +
     (ranks.join('') || '<tr><td colspan="5">키 후보를 비교할 음정 정보가 부족합니다.</td></tr>') +
     '</tbody></table><p class="footnote">r은 음고 분포와 장·단조 프로필의 유사도입니다. 두 분석에서 같은 후보가 충분히 앞설 때 대표 키를 표시합니다.</p></div></section>' +
-    '<section class="card topgap"><div class="cardhead"><h2>16마디 구간</h2>' + btn('keyGrid','구간 기준 설정','settings') +
+    '<section class="card topgap"><div class="cardhead"><h2>8마디 구간</h2>' + btn('keyGrid','구간 기준 설정','settings') +
     '</div><div class="wrap"><p id="key-grid-status">' + esc(setup) + '</p>' + (regions[0]?.kind === 'whole' ?
-    '<p class="footnote">기준 박과 박자표가 있어야 16마디를 나눌 수 있어요. 알고 있는 값은 직접 입력할 수 있습니다.</p>' :
+    '<p class="footnote">기준 박과 박자표가 있어야 8마디를 나눌 수 있어요. 알고 있는 값은 직접 입력할 수 있습니다.</p>' :
     '<table id="key-regions"><thead><tr><th>구간</th><th>시간</th><th>대표 키</th><th>원본 1위</th><th>감쇠 1위</th></tr></thead><tbody>' +
     regions.map(v => '<tr><td>' + kinds[v.kind] + '</td><td>' + span(v) + '</td><td>' + esc(v.key || '추정 보류') +
       '</td><td>' + esc(v.raw[0]?.key || '—') + '</td><td>' + esc(v.harmonic[0]?.key || '—') + '</td></tr>').join('') +

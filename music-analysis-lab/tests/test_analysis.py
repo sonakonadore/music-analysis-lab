@@ -185,7 +185,7 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(grid["estimated_meter"], meter)
             self.assertAlmostEqual(grid["anchor"], .2)
             self.assertEqual(windows[0][2], "intro")
-            self.assertAlmostEqual(windows[1][1] - windows[1][0], 16 * count * beat)
+            self.assertAlmostEqual(windows[1][1] - windows[1][0], 8 * count * beat)
             self.assertEqual(windows[-1][1], duration)
         flat = np.zeros(round(duration * frame_rate) + 1)
         grid, windows = key_grid(duration, beats, flat, frame_rate, 100, Settings())
@@ -193,8 +193,18 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(windows, [(0., duration, "whole")])
         grid, windows = key_grid(duration, [], flat, frame_rate, None,
                                  Settings(meter="6/8", pulse_bpm=120, downbeat=0.))
-        self.assertEqual(windows[0], (0., 16., "16_bars"))
+        self.assertEqual(windows[0], (0., 8., "8_bars"))
         self.assertEqual(grid["anchor_source"], "manual")
+
+    def test_distinct_pulse_candidates(self):
+        from lab.analysis import pulse_candidates
+        fps = 100
+        t = np.arange(90 * fps) / fps
+        # Two independent periodic components at 85 and 170 repetitions per minute.
+        strength = 2 + np.cos(2*np.pi*85*t/60) + .7*np.cos(2*np.pi*170*t/60)
+        np.testing.assert_allclose(pulse_candidates(strength, fps), [85, 170], atol=.12)
+        self.assertEqual(pulse_candidates(np.zeros_like(t), fps), [])
+        self.assertEqual(pulse_candidates(strength[:3*fps], fps), [])
 
     def test_meter_from_accented_wav(self):
         sr, beat = 22050, .6
