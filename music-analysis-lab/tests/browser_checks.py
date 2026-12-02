@@ -216,15 +216,23 @@ with sync_playwright() as p:
     page.locator("#rate-Brightness").focus()
     page.keyboard.press("ArrowRight")
     page.locator("#memo").fill("테스트 기록 · 4초의 하이햇을 다시 듣기")
-    page.locator('[data-action="save-note"]').click()
+    page.locator("#reference-bpm").fill("168")
+    page.locator("#reference-unit").select_option("quarter")
+    page.locator("#reference-key").select_option("C# minor")
+    page.locator('[data-action="save-reference"]').click()
     note = json.loads(dl('[data-action="download-note"]'))
     assert note["ratings"]["Brightness"] == 5 and note["ratings"]["Warmth"] is None
     assert note["memo"].startswith("테스트")
+    assert note["reference"] == {"bpm": 168, "beat_unit": "quarter", "key": "C# minor"}
+    records = json.loads(dl('[data-action="export-references"]'))["records"]
+    assert records[0]["estimates"] == note["estimates"] and records[0]["sha256"] == note["sha256"]
     page.reload()
     idle()
     page.locator("#overview-heat .main-svg").first.wait_for()
     go("notes")
     expect(page.locator("#memo")).to_have_value(note["memo"])
+    expect(page.locator("#reference-key")).to_have_value("C# minor")
+    expect(page.locator("#reference-bpm")).to_have_value("168")
     go("book")
     page.locator("#term-search").fill("centroid")
     expect(page.locator(".termcard:visible")).to_have_count(1)

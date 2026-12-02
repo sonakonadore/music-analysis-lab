@@ -7,7 +7,10 @@ from scipy.ndimage import median_filter
 PITCHES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
 MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
-NAMES = [f"{p} {mode}" for mode in ("major", "minor") for p in PITCHES]
+# The same pitch class has a preferred written tonic for each mode.
+MAJOR_TONICS = "C Db D Eb E F Gb G Ab A Bb B".split()
+MINOR_TONICS = "C C# D Eb E F F# G G# A Bb B".split()
+NAMES = [f"{p} major" for p in MAJOR_TONICS] + [f"{p} minor" for p in MINOR_TONICS]
 PROFILES = np.array([np.roll(profile, i) for profile in (MAJOR, MINOR) for i in range(12)])
 PROFILES -= PROFILES.mean(axis=1, keepdims=True)
 PROFILES /= np.linalg.norm(PROFILES, axis=1, keepdims=True)
@@ -210,4 +213,5 @@ def analyze_keys(y, sr, duration, segments):
     for start, end, kind in segments:
         result = global_result if start == 0 and end == duration else evaluate(start, end)
         local.append({"start": start, "end": end, "kind": kind, **result})
+    global_result["key_names"] = NAMES
     return global_result, local

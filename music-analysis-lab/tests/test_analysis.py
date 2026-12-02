@@ -206,6 +206,18 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(pulse_candidates(np.zeros_like(t), fps), [])
         self.assertEqual(pulse_candidates(strength[:3*fps], fps), [])
 
+    def test_key_spellings_follow_tonic_and_mode(self):
+        from lab.harmony import MAJOR, MINOR, rank_keys
+        for profile, mode, tonics in [
+            (MAJOR, "major", "C Db D Eb E F Gb G Ab A Bb B"),
+            (MINOR, "minor", "C C# D Eb E F F# G G# A Bb B"),
+        ]:
+            for semitones, tonic in enumerate(tonics.split()):
+                with self.subTest(mode=mode, tonic=tonic):
+                    rows, winner = rank_keys(np.roll(profile, semitones), 8)
+                    self.assertEqual(winner, f"{tonic} {mode}")
+                    self.assertEqual(rows[0]["key"], winner)
+
     def test_key_pair_display_policy(self):
         from lab.harmony import key_pair
         def ranked(first, second):

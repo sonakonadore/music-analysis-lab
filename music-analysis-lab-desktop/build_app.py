@@ -91,8 +91,8 @@ def build(destination, scratch):
         part=icon_png(size); icon+=code+struct.pack(">I",len(part)+8)+part
     (resources/"MusicAnalysisLab.icns").write_bytes(b"icns"+struct.pack(">I",len(icon)+8)+icon)
     info={"CFBundleIdentifier":IDENTIFIER,"CFBundleName":TITLE,"CFBundleDisplayName":TITLE,"CFBundleExecutable":binary.name,
-          "CFBundlePackageType":"APPL","CFBundleInfoDictionaryVersion":"6.0","CFBundleShortVersionString":"1.3.1",
-          "CFBundleVersion":"10","CFBundleIconFile":"MusicAnalysisLab.icns","LSMinimumSystemVersion":"14.0",
+          "CFBundlePackageType":"APPL","CFBundleInfoDictionaryVersion":"6.0","CFBundleShortVersionString":"1.4.0",
+          "CFBundleVersion":"11","CFBundleIconFile":"MusicAnalysisLab.icns","LSMinimumSystemVersion":"14.0",
           "CFBundleDevelopmentRegion":"ko","LSApplicationCategoryType":"public.app-category.music","NSHighResolutionCapable":True,
           "CFBundleDocumentTypes":[{"CFBundleTypeName":"Audio","CFBundleTypeRole":"Viewer","LSHandlerRank":"Alternate","LSItemContentTypes":MIME}]}
     (content/"Info.plist").write_bytes(plistlib.dumps(info))

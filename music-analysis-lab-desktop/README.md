@@ -4,7 +4,7 @@ Finder에서 여는 Music Analysis Lab 데스크톱 앱입니다. Apple Silicon 
 
 ## 설치와 실행
 
-1. **Music Analysis Lab 1.3.1 - macOS.zip**을 더블클릭해 압축을 풉니다.
+1. **Music Analysis Lab 1.4.0 - macOS.zip**을 더블클릭해 압축을 풉니다.
 2. **Music Analysis Lab.app**을 사용자 응용 프로그램 폴더(`~/Applications`)로 옮깁니다. Studio Library와 각각 독립된 아이콘으로 나타납니다.
 3. 앱을 열고 기본 예제의 파형이 표시되면 **⌘O** 또는 **음원 추가**로 WAV, MP3, FLAC를 엽니다. Finder에서 앱 아이콘이나 앱 창으로 파일을 드래그해도 됩니다.
 
@@ -25,6 +25,8 @@ Finder에서 여는 Music Analysis Lab 데스크톱 앱입니다. Apple Silicon 
 | 실험 | Experiment Lab에서 파형·위상·진폭·길이·필터·게인을 조절하고 실행. A/B 재생 및 그래프 비교 |
 | 감상 기록 | Listening Notes에서 들은 인상과 1–7점을 입력한 뒤 로컬에 저장. 앱을 다시 열고 같은 파일을 선택하면 복원 |
 | 내보내기 | 분석 내보내기에서 JSON·요약 CSV·프레임 CSV 선택. 그래프 오른쪽 버튼으로 PNG 저장. macOS 저장 창에서 위치 지정 |
+
+**Listening Notes → 제작자 기준값**에서 알고 있는 BPM이나 곡 전체 조성만 입력하고 **기준값 저장**을 누르세요. BPM의 한 박이 어떤 음표인지도 적을 수 있습니다. 같은 내용의 음원을 다시 열면 기준값이 복원됩니다. 저장한 기준값 모음 JSON은 파일별 기준값, 당시의 자동 추정과 후보, 분석 설정을 담습니다. 이 기록은 향후 알고리즘 검증과 학습용 예제로 쓸 수 있으며, 저장하는 순간 자동 추정을 변경하거나 모델을 재학습하지 않습니다.
 
 ## 데이터와 웹 버전
 

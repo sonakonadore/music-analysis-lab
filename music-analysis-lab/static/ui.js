@@ -623,11 +623,49 @@ function localNotes() {
   }
 }
 
+const beatUnits = {"": "미지정", quarter: "4분음표", dotted_quarter: "점4분음표", half: "2분음표", eighth: "8분음표"};
+
+function referenceCard(r, note) {
+  const ref = note?.reference;
+  const pulses = r.tempo_ambiguous ? r.pulse_candidates_bpm : [r.summary.bpm];
+  const tempo = pulses.filter(Number.isFinite).map(v => num(v, 1)).join(" / ");
+  const unitOptions = Object.entries(beatUnits).map(([value, name]) =>
+    '<option value="' + value + '" ' + (value === ref?.beat_unit ? "selected" : "") + '>' + name + '</option>').join("");
+  return '<section class="card topgap"><div class="cardhead"><h2>제작자 기준값</h2></div><div class="cardbody">' +
+    '<p class="help">알고 있는 항목만 입력하세요. 같은 파일의 자동 추정과 함께 저장해 정확도를 검증할 수 있습니다.</p><div class="formgrid">' +
+    field("제작 시 BPM", '<input type="number" step="any" min="0" id="reference-bpm" placeholder="미입력" value="' + esc(ref?.bpm ?? "") + '">') +
+    field("BPM의 한 박", '<select id="reference-unit">' + unitOptions + '</select>') +
+    field("곡 전체 조성", '<select id="reference-key"><option value="">미입력</option>' + opts(r.key_evidence.key_names, ref?.key) + '</select>') +
+    '</div><p class="footnote">앱 추정　템포 ' + (tempo ? tempo + ' BPM' : '추정 보류') +
+    '　·　조성 ' + esc(keyLabel(r.key_evidence)) + '</p><div class="row topgap">' +
+    btn("save-reference", "기준값 저장", "notes", "primary") +
+    (Object.values(localNotes()).some(n => n.reference) ? btn("export-references", "저장한 기준값 모음 JSON", "download") : "") +
+    '</div></div></section>';
+}
+
+function readReference() {
+  const input = $("reference-bpm");
+  const bpm = input.value === "" ? null : input.valueAsNumber;
+  if (input.validity.badInput || (bpm !== null && (!Number.isFinite(bpm) || bpm <= 0))) {
+    input.focus();
+    throw new Error("BPM에는 0보다 큰 숫자를 입력하세요.");
+  }
+  const key = $("reference-key").value || null;
+  return bpm === null && key === null ? null : {bpm, beat_unit: bpm === null ? null : $("reference-unit").value || null, key};
+}
+
+function exportReferences() {
+  const records = Object.values(localNotes()).filter(n => n.reference).map(n => ({
+    file: n.file, sha256: n.sha256, reference: n.reference, estimates: n.estimates, settings: n.settings, saved_at: n.saved_at
+  }));
+  return copyJson("music-analysis-lab-references.json", {schema_version: 1, records});
+}
+
 function notes() {
   const f = active(),
     r = f.raw,
     n = localNotes()[r.sha256];
-  return '<div class="toolbar">' + fileSelect() + '</div>' + waveform(f) +
+  return '<div class="toolbar">' + fileSelect() + '</div>' + waveform(f) + referenceCard(r, n) +
     '<div class="two topgap"><section class="card"><div class="cardhead"><h2>Listening impressions</h2>' + tag(
     "1–7") +
     '</div><div class="cardbody"><p class="help">1은 약하게, 7은 강하게 느낀 정도입니다. 슬라이더를 움직이거나 숫자를 클릭해 해당 항목을 평가하세요.</p>' +
@@ -659,6 +697,11 @@ function getNote() {
     memo: $("memo").value,
     saved_at: new Date().toISOString(),
     settings: f.raw.settings,
+    reference: readReference(),
+    estimates: {
+      bpm: f.raw.summary.bpm, tempo_ambiguous: f.raw.tempo_ambiguous, pulse_candidates_bpm: f.raw.pulse_candidates_bpm,
+      key: f.raw.key_evidence.key, key_candidates: f.raw.key_evidence.candidates, key_candidate_reason: f.raw.key_evidence.candidate_reason
+    },
     measurements: f.raw.summary,
     channel_levels: f.raw.channel_results.map(({label, rms_dbfs, peak_dbfs}) => ({label, rms_dbfs, peak_dbfs}))
   };
@@ -985,8 +1028,10 @@ const actions = {
     all[n.sha256] = n;
     localStorage.setItem("mal.notes.v1", JSON.stringify(all));
     render();
-    toast("이 브라우저에 감상 기록을 저장했습니다.")
+    toast("이 브라우저에 곡 기록을 저장했습니다.")
   },
+  "save-reference": () => actions["save-note"](),
+  "export-references": exportReferences,
   "download-note": () => copyJson(fileTitle(active()) + "-listening-note.json", getNote())
 };
 document.addEventListener("click", async e => {
